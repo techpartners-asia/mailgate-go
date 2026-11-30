@@ -21,6 +21,9 @@ type LogsFilter struct {
 	Category string
 	// UncategorisedOnly selects rows with no category (overrides Category).
 	UncategorisedOnly bool
+	// Ref narrows to mails sent with exactly this ref. Combine with Since to
+	// keep the query on the server's time index.
+	Ref string
 }
 
 // LogEntry is one entry from GET /logs.
@@ -35,6 +38,8 @@ type LogEntry struct {
 	DurationMS   int64     `json:"duration_ms"`
 	// Category is only filled when the request used Since, Until or Category.
 	Category string `json:"category,omitempty"`
+	// Ref is only filled when the request used Since, Until, Category or Ref.
+	Ref string `json:"ref,omitempty"`
 }
 
 // LogsResponse is the response from GET /logs.
@@ -65,6 +70,9 @@ func (c *Client) Logs(ctx context.Context, filter LogsFilter) (logs []LogEntry, 
 		q.Set("category", "")
 	} else if filter.Category != "" {
 		q.Set("category", filter.Category)
+	}
+	if filter.Ref != "" {
+		q.Set("ref", filter.Ref)
 	}
 	path := "/logs"
 	if len(q) > 0 {

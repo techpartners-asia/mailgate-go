@@ -20,6 +20,10 @@ type SendRequest struct {
 	// Category tags the message type (e.g. "ebarimt", "auth") so the server can
 	// apply per-category daily send caps. Optional; empty means uncategorized.
 	Category string `json:"category,omitempty"`
+	// Ref says what the mail is about, as "<kind>:<id>" (e.g. "invoice:<uuid>",
+	// "staff:12"). Optional; the server rejects anything outside
+	// ^[a-z_]+:[A-Za-z0-9_-]{1,100}$ with a 400.
+	Ref string `json:"ref,omitempty"`
 }
 
 // Attachment is one attachment in a send request (data is base64-encoded in JSON).
@@ -44,6 +48,7 @@ type sendRequestJSON struct {
 	BodyHTML    string           `json:"body_html,omitempty"`
 	Attachments []sendAttachment `json:"attachments,omitempty"`
 	Category    string           `json:"category,omitempty"`
+	Ref         string           `json:"ref,omitempty"`
 }
 
 // Send sends an email via the mailgate API. At least one of BodyText or BodyHTML must be set.
@@ -59,6 +64,7 @@ func (c *Client) Send(ctx context.Context, req SendRequest) error {
 		BodyText: req.BodyText,
 		BodyHTML: req.BodyHTML,
 		Category: req.Category,
+		Ref:      req.Ref,
 	}
 	for _, a := range req.Attachments {
 		payload.Attachments = append(payload.Attachments, sendAttachment{
