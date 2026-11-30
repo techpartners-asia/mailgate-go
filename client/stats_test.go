@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -139,5 +141,42 @@ func TestLogs_NewFilters(t *testing.T) {
 
 	if _, _, err := c.Logs(context.Background(), LogsFilter{UncategorisedOnly: true}); err != nil || gotQuery != "category=" {
 		t.Errorf("uncategorised: query = %q err = %v", gotQuery, err)
+	}
+}
+
+func TestSendAndLogs_Ref(t *testing.T) {
+	var gotBody, gotQuery string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			b, _ := io.ReadAll(r.Body)
+			gotBody = string(b)
+			w.Write([]byte(`{"ok":true,"code":"SENT"}`))
+			return
+		}
+		gotQuery = r.URL.RawQuery
+		w.Write([]byte(`{"ok":true,"code":"OK","data":{"count":1,"logs":[{"id":"1","sent_at":"2026-11-30T01:00:00Z","status":"sent","category":"ebarimt","ref":"invoice:abc-1","to":["a@t.com"]}]}}`))
+	}))
+	defer server.Close()
+	c := New(server.URL, "key")
+
+	if err := c.Send(context.Background(), SendRequest{To: []string{"a@t.com"}, Subject: "S", BodyText: "B", Ref: "invoice:abc-1"}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(gotBody, `"ref":"invoice:abc-1"`) {
+		t.Errorf("send body = %s, want ref on the wire", gotBody)
+	}
+	if err := c.Send(context.Background(), SendRequest{To: []string{"a@t.com"}, Subject: "S", BodyText: "B"}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(gotBody, `"ref"`) {
+		t.Errorf("send body without Ref = %s, must omit ref", gotBody)
+	}
+
+	logs, _, err := c.Logs(context.Background(), LogsFilter{Ref: "invoice:abc-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotQuery != "ref=invoice%3Aabc-1" || len(logs) != 1 || logs[0].Ref != "invoice:abc-1" {
+		t.Errorf("query = %q logs = %+v", gotQuery, logs)
 	}
 }
