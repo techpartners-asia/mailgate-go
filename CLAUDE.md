@@ -14,6 +14,7 @@ client/
   send.go         # Send() — POST /send
   health.go       # Health() — GET /health
   logs.go         # Logs() — GET /logs
+  stats.go        # Stats(), StatsOn(), DailyStats() — GET /stats, /stats?date=, /stats/daily
   client_test.go  # Tests for all methods
 ```
 
